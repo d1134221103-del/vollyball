@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>皮卡丘打排球 - 懷舊經典網頁版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pika-yellow: #FFD700;
+            --pika-red: #FF3B30;
+            --sky-top: #38BDF8;
+            --sky-bottom: #BAE6FD;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1e293b;
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+        .arcade-font {
+            font-family: 'Press Start 2P', 'Noto Sans TC', monospace;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            aspect-ratio: 4 / 3;
+            max-height: 82vh;
+            background: #7dd3fc;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 6px #facc15, 0 0 0 10px #ca8a04;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 懷舊掃描線質感 (可微調) */
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.06) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 5;
+        }
+        /* 按鈕立體街機風格 */
+        .btn-arcade {
+            background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+            border: 3px solid #713f12;
+            box-shadow: 0 4px 0 #713f12, inset 0 2px 0 rgba(255,255,255,0.6);
+            color: #422006;
+            font-weight: 900;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #713f12, inset 0 2px 0 rgba(255,255,255,0.4);
+        }
+        .btn-arcade-red {
+            background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+            border: 3px solid #7f1d1d;
+            box-shadow: 0 4px 0 #7f1d1d, inset 0 2px 0 rgba(255,255,255,0.4);
+            color: #ffffff;
+        }
+        .btn-arcade-red:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #7f1d1d;
+        }
+        .btn-arcade-blue {
+            background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+            border: 3px solid #1e3a8a;
+            box-shadow: 0 4px 0 #1e3a8a, inset 0 2px 0 rgba(255,255,255,0.4);
+            color: #ffffff;
+        }
+        .btn-arcade-blue:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1e3a8a;
+        }
+        /* 手機版虛擬控制器 */
+        .touch-pad {
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(4px);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+        }
+        .touch-pad:active, .touch-pad.active {
+            background: rgba(250, 204, 21, 0.7);
+            transform: scale(0.94);
+        }
+        @keyframes floatPika {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: floatPika 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-800 px-2">
+
+    <!-- 頂部功能列 -->
+    <div class="w-full max-w-[960px] flex items-center justify-between mb-2 px-1 text-white">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-4 h-4 rounded-full bg-yellow-400 border-2 border-red-500"></span>
+            <h1 class="font-black text-base sm:text-xl tracking-wider text-yellow-300 drop-shadow">皮卡丘打排球 <span class="text-xs font-normal text-sky-300 hidden sm:inline">1997 懷舊重製版</span></h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btn-help-toggle" class="px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs sm:text-sm font-bold border border-slate-500 transition">
+                📖 操作說明
+            </button>
+            <button id="btn-pause" class="px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs sm:text-sm font-bold border border-slate-500 transition hidden">
+                ⏸ 暫停
+            </button>
+            <button id="btn-sound" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs sm:text-sm font-black border border-amber-300 transition">
+                🔊 音效開
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲主舞台容器 -->
+    <div id="game-wrapper">
+        <canvas id="gameCanvas"></canvas>
+        <div class="crt-overlay"></div>
+
+        <!-- 開始選單畫面 (Overlay) -->
+        <div id="screen-menu" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-sky-950/65 backdrop-blur-sm p-4 text-center">
+            <div class="animate-float mb-2">
+                <div class="inline-flex items-center justify-center bg-yellow-400 text-red-600 font-black px-4 py-1 rounded-full text-xs sm:text-sm border-2 border-red-600 shadow-md mb-2">
+                    ⚡ 童年網咖・電腦課回憶殺 ⚡
+                </div>
+                <h2 class="text-3xl sm:text-5xl md:text-6xl font-black text-yellow-300 tracking-wider" style="text-shadow: 0 4px 0 #b45309, 0 8px 16px rgba(0,0,0,0.6);">
+                    皮卡丘打排球
+                </h2>
+                <p class="text-white font-bold text-xs sm:text-base mt-1 tracking-widest opacity-90">PIKACHU VOLLEYBALL HTML5</p>
+            </div>
+
+            <!-- 設定卡片 -->
+            <div class="bg-white/95 rounded-2xl p-4 sm:p-6 w-full max-w-md shadow-2xl border-4 border-yellow-400 my-2">
+                <!-- 模式選擇 -->
+                <div class="mb-3">
+                    <label class="block text-xs font-black text-slate-500 uppercase mb-1.5">選擇對戰模式</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-mode="1p" class="mode-btn py-2 px-3 rounded-xl font-black text-sm border-2 border-yellow-500 bg-yellow-400 text-slate-900 shadow-sm transition">
+                            👤 1P vs 💻 電腦
+                        </button>
+                        <button type="button" data-mode="2p" class="mode-btn py-2 px-3 rounded-xl font-black text-sm border-2 border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                            👥 雙人同機對戰
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 電腦難度 (僅1P模式顯示) -->
+                <div id="difficulty-group" class="mb-3">
+                    <label class="block text-xs font-black text-slate-500 uppercase mb-1.5">電腦 AI 強度</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-diff="easy" class="diff-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600">
+                            🌱 簡單
+                        </button>
+                        <button type="button" data-diff="normal" class="diff-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-emerald-500 bg-emerald-500 text-white">
+                            ⚡ 普通
+                        </button>
+                        <button type="button" data-diff="hard" class="diff-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600">
+                            🔥 魔王級
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 勝利分數 -->
+                <div class="mb-4">
+                    <label class="block text-xs font-black text-slate-500 uppercase mb-1.5">獲勝目標分數</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-score="5" class="score-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600">
+                            5 分速戰
+                        </button>
+                        <button type="button" data-score="10" class="score-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600">
+                            10 分標準
+                        </button>
+                        <button type="button" data-score="15" class="score-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-sky-500 bg-sky-500 text-white">
+                            15 分經典
+                        </button>
+                    </div>
+                </div>
+
+                <button id="btn-start" class="btn-arcade w-full py-3 sm:py-3.5 rounded-xl text-lg sm:text-xl tracking-wider cursor-pointer">
+                    ▶ 開始比賽！
+                </button>
+            </div>
+
+            <!-- 底部快捷鍵提示 -->
+            <div class="text-white/90 text-[11px] sm:text-xs bg-slate-900/70 px-4 py-2 rounded-full border border-white/20">
+                <span class="text-yellow-300 font-bold">1P (右側)：</span>方向鍵移動跳躍 + <kbd class="bg-slate-700 px-1.5 py-0.5 rounded">Enter</kbd> 或 <kbd class="bg-slate-700 px-1.5 py-0.5 rounded">Z</kbd> 殺球/飛撲
+            </div>
+        </div>
+
+        <!-- 暫停畫面 -->
+        <div id="screen-pause" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl p-6 max-w-xs w-full text-center border-4 border-yellow-400 shadow-2xl">
+                <h3 class="text-2xl font-black text-slate-800 mb-4">⏸ 遊戲暫停</h3>
+                <div class="flex flex-col gap-3">
+                    <button id="btn-resume" class="btn-arcade py-2.5 rounded-xl text-base">繼續比賽</button>
+                    <button id="btn-restart-mid" class="btn-arcade-blue py-2.5 rounded-xl text-base">重新開始本局</button>
+                    <button id="btn-to-menu" class="btn-arcade-red py-2.5 rounded-xl text-base">返回主選單</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 結算畫面 -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/75 backdrop-blur-sm p-4 text-center">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border-4 border-yellow-400 shadow-2xl transform transition-all">
+                <div id="winner-badge" class="inline-block px-4 py-1 rounded-full bg-yellow-400 text-red-700 font-black text-sm mb-2">
+                    🏆 比賽結束 🏆
+                </div>
+                <h2 id="winner-title" class="text-3xl sm:text-4xl font-black text-slate-800 mb-2">1P 皮卡丘獲勝！</h2>
+                <div id="final-score" class="arcade-font text-3xl sm:text-4xl text-amber-500 my-4 tracking-widest">
+                    15 : 12
+                </div>
+                <p id="winner-subtitle" class="text-slate-500 text-sm mb-6 font-medium">精彩的殺球表現！皮卡丘開心地放電慶祝！</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-play-again" class="btn-arcade py-3 rounded-xl text-base">🔄 再玩一局</button>
+                    <button id="btn-gameover-menu" class="btn-arcade-blue py-3 rounded-xl text-base">🏠 回主選單</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作說明彈窗 -->
+        <div id="modal-help" class="hidden absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl p-5 max-w-lg w-full border-4 border-sky-400 shadow-2xl text-left max-h-[90%] overflow-y-auto">
+                <div class="flex justify-between items-center border-b pb-2 mb-3">
+                    <h3 class="text-lg font-black text-slate-800">⚡ 經典操作與秘技指南</h3>
+                    <button id="btn-close-help" class="text-slate-400 hover:text-slate-700 font-black text-xl">✕</button>
+                </div>
+                <div class="space-y-3 text-xs sm:text-sm text-slate-700">
+                    <div class="bg-amber-50 p-3 rounded-xl border border-amber-200">
+                        <div class="font-black text-amber-800 mb-1">🟡 右側玩家 (1P / 單人模式)</div>
+                        <p>• 移動 / 跳躍：方向鍵 <kbd class="bg-white border px-1.5 rounded">←</kbd> <kbd class="bg-white border px-1.5 rounded">→</kbd> <kbd class="bg-white border px-1.5 rounded">↑</kbd></p>
+                        <p>• 殺球 / 飛撲：<kbd class="bg-white border px-1.5 rounded">Enter</kbd> 或 <kbd class="bg-white border px-1.5 rounded">Z</kbd></p>
+                    </div>
+                    <div class="bg-sky-50 p-3 rounded-xl border border-sky-200">
+                        <div class="font-black text-sky-800 mb-1">🔵 左側玩家 (2P 雙人模式)</div>
+                        <p>• 原版經典按鍵：<kbd class="bg-white border px-1.5 rounded">R</kbd> 左、<kbd class="bg-white border px-1.5 rounded">G</kbd> 右、<kbd class="bg-white border px-1.5 rounded">D</kbd> 跳、<kbd class="bg-white border px-1.5 rounded">F</kbd> 殺球</p>
+                        <p>• 現代通用按鍵：<kbd class="bg-white border px-1.5 rounded">A</kbd> 左、<kbd class="bg-white border px-1.5 rounded">D</kbd> 右、<kbd class="bg-white border px-1.5 rounded">W</kbd> 跳、<kbd class="bg-white border px-1.5 rounded">Space</kbd> 殺球</p>
+                    </div>
+                    <div class="bg-red-50 p-3 rounded-xl border border-red-200">
+                        <div class="font-black text-red-700 mb-1">🔥 必殺技：多角度扣殺 & 飛撲救球</div>
+                        <p>• <b>強力扣殺</b>：跳躍至球附近時按「殺球鍵」，同時搭配方向鍵可打出<b>平殺、下壓重扣、吊高球</b>，球會變成燃燒紅球殘影！</p>
+                        <p>• <b>魚躍飛撲</b>：在地面按「左/右 + 殺球鍵」，皮卡丘會向前滑行撲救遠球（撲救後會有短暫起身硬直）。</p>
+                    </div>
+                </div>
+                <button id="btn-close-help-bottom" class="btn-arcade w-full mt-4 py-2 rounded-xl text-sm">我知道了！</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 手機/平板 觸控虛擬搖桿列 (在小螢幕或觸控操作時方便使用) -->
+    <div id="mobile-controls" class="w-full max-w-[960px] flex justify-between items-center px-3 mt-2 sm:hidden">
+        <!-- 左側方向控制 -->
+        <div class="flex gap-3">
+            <button id="touch-left" class="touch-pad w-14 h-14 text-xl">◀</button>
+            <button id="touch-right" class="touch-pad w-14 h-14 text-xl">▶</button>
+        </div>
+        <!-- 右側跳躍與殺球 -->
+        <div class="flex gap-3">
+            <button id="touch-jump" class="touch-pad w-14 h-14 text-sm bg-sky-500/40">跳躍</button>
+            <button id="touch-hit" class="touch-pad w-16 h-16 text-sm bg-red-500/50 border-yellow-300">殺球!</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 懷舊經典：皮卡丘打排球 (Pikachu Volleyball HTML5)
+ * 完整單文件物理引擎、AI 系統、手繪向量精靈與 Web Audio 合成音效
+ * ============================================================================
+ */
+
+// ----------------------------------------------------------------------------
+// 1. Web Audio API 復古 8-bit / 16-bit 即時音效合成器
+// ----------------------------------------------------------------------------
+class RetroSoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                this.ctx = new AudioContext();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    // 跳躍音效 (音調上揚)
+    playJump() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(540, now + 0.14);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+    }
+
+    // 普通頂球音效
+    playHit() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+    }
+
+    // 強力殺球重擊 + 閃電爆音 ("皮卡丘~!")
+    playSpike() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        // 重擊低音
+        const osc1 = this.ctx.createOscillator();
+        const gain1 = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(680, now);
+        osc1.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+        gain1.gain.setValueAtTime(0.28, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc1.connect(gain1);
+        gain1.connect(this.ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.23);
+
+        // 高頻電擊聲
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = 'square';
+        osc2.frequency.setValueAtTime(1100, now);
+        osc2.frequency.setValueAtTime(1450, now + 0.05);
+        osc2.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+        gain2.gain.setValueAtTime(0.12, now);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc2.connect(gain2);
+        gain2.connect(this.ctx.destination);
+        osc2.start(now);
+        osc2.stop(now + 0.19);
+    }
+
+    // 飛撲滑行音效
+    playDive() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(130, now + 0.18);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+    }
+
+    // 得分哨聲與歡呼
+    playScore(isPlayer1Point) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = isPlayer1Point ? [523.25, 659.25, 783.99, 1046.5] : [440, 392, 349.23, 293.66];
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.13, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.16);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.16);
+        });
+    }
+
+    // 勝利樂曲
+    playWin() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const melody = [
+            { f: 523.25, t: 0, d: 0.12 },
+            { f: 659.25, t: 0.12, d: 0.12 },
+            { f: 783.99, t: 0.24, d: 0.12 },
+            { f: 1046.5, t: 0.38, d: 0.28 },
+            { f: 783.99, t: 0.68, d: 0.14 },
+            { f: 1046.5, t: 0.84, d: 0.45 }
+        ];
+        melody.forEach(n => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(n.f, now + n.t);
+            gain.gain.setValueAtTime(0.2, now + n.t);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + n.t);
+            osc.stop(now + n.t + n.d);
+        });
+    }
+}
+
+const sound = new RetroSoundEngine();
+
+// ----------------------------------------------------------------------------
+// 2. 遊戲邏輯座標系統常數 (固定 800x600 邏輯解析度，完美等比縮放適配所有螢幕)
+// ----------------------------------------------------------------------------
+const LOGIC_W = 800;
+const LOGIC_H = 600;
+const GROUND_Y = 528;          // 沙灘地面 Y 座標
+const NET_X = 400;             // 球網中心 X
+const NET_WIDTH = 14;          // 球網寬度
+const NET_TOP_Y = 335;         // 球網頂端 Y 座標
+const PIKA_RADIUS = 34;        // 皮卡丘判定半徑
+const BALL_RADIUS = 24;        // 排球判定半徑
+
+// 物理參數 (還原經典手感)
+const GRAVITY_PIKA = 0.52;
+const GRAVITY_BALL = 0.34;
+const PIKA_SPEED = 6.2;
+const PIKA_JUMP_VEL = -13.2;
+
+// ----------------------------------------------------------------------------
+// 3. 遊戲狀態管理
+// ----------------------------------------------------------------------------
+const GameState = {
+    MENU: 'MENU',
+    PLAYING: 'PLAYING',
+    PAUSED: 'PAUSED',
+    POINT_SCORED: 'POINT_SCORED', // 得分慢動作特寫
+    GAME_OVER: 'GAME_OVER'
+};
+
+let currentState = GameState.MENU;
+let gameMode = '1p';         // '1p' 或 '2p'
+let cpuDifficulty = 'normal'; // 'easy', 'normal', 'hard'
+let targetScore = 15;
+
+let scoreLeft = 0;           // 左側 (CPU 或 2P)
+let scoreRight = 0;          // 右側 (1P)
+let lastScorer = 'right';    // 'left' 或 'right' (決定發球權)
+let pointTimer = 0;          // 得分慢動作倒數計時器
+let screenShake = 0;         // 殺球震動幅度
+let cloudOffset = 0;         // 背景白雲飄動
+let wavePhase = 0;           // 海浪波動
+
+// 視覺特效粒子陣列
+let particles = [];
+let ballTrail = [];
+let floatingTexts = [];
+
+// 鍵盤與觸控輸入狀態
+const keys = {};
+const touchState = { left: false, right: false, jump: false, hit: false };
+
+// ----------------------------------------------------------------------------
+// 4. 角色與排球實體類別
+// ----------------------------------------------------------------------------
+class Pikachu {
+    constructor(side) {
+        this.side = side; // 'left' 或 'right'
+        this.isCPU = (side === 'left');
+        this.resetPosition();
+    }
+
+    resetPosition() {
+        this.x = this.side === 'left' ? 180 : 620;
+        this.y = GROUND_Y - PIKA_RADIUS;
+        this.vx = 0;
+        this.vy = 0;
+        this.state = 'idle'; // 'idle', 'run', 'jump', 'dive', 'recover'
+        this.diveDir = 0;
+        this.stateTimer = 0;
+        this.animFrame = 0;
+        this.hitCooldown = 0;
+        this.spikePoseTimer = 0;
+        this.happyTimer = 0;
+    }
+
+    getInput() {
+        if (this.side === 'right') {
+            // 1P 右側玩家 (方向鍵 + Enter / Z / 觸控)
+            const left = keys['ArrowLeft'] || touchState.left;
+            const right = keys['ArrowRight'] || touchState.right;
+            const up = keys['ArrowUp'] || touchState.jump;
+            const down = keys['ArrowDown'];
+            const hit = keys['Enter'] || keys['KeyZ'] || keys['z'] || keys['Z'] || touchState.hit;
+            return { left, right, up, down, hit };
+        } else if (!this.isCPU) {
+            // 2P 左側玩家 (支援經典 R/G/D/F 與現代 A/D/W/Space)
+            const left = keys['KeyR'] || keys['KeyA'];
+            const right = keys['KeyG'] || (keys['KeyD'] && !keys['KeyR']); // 若用WASD則D為右，若用RDGF則D為跳
+            // 精準區分兩套按鍵避免衝突
+            const usingClassic = keys['KeyR'] || keys['KeyG'] || keys['KeyF'];
+            const moveLeft = usingClassic ? keys['KeyR'] : keys['KeyA'];
+            const moveRight = usingClassic ? keys['KeyG'] : keys['KeyD'];
+            const jump = usingClassic ? keys['KeyD'] : keys['KeyW'];
+            const down = usingClassic ? keys['KeyV'] : keys['KeyS'];
+            const hit = keys['KeyF'] || keys['Space'];
+            return { left: moveLeft, right: moveRight, up: jump, down, hit };
+        } else {
+            // 電腦 AI 邏輯
+            return this.computeCPUInput();
+        }
+    }
+
+    computeCPUInput() {
+        let left = false, right = false, up = false, down = false, hit = false;
+
+        // 難度參數
+        const settings = {
+            easy:   { speedFactor: 0.65, reactX: 430, jumpErr: 45, spikeChance: 0.25, diveChance: 0.1 },
+            normal: { speedFactor: 0.88, reactX: 410, jumpErr: 20, spikeChance: 0.65, diveChance: 0.45 },
+            hard:   { speedFactor: 1.02, reactX: 395, jumpErr: 5,  spikeChance: 0.92, diveChance: 0.85 }
+        }[cpuDifficulty];
+
+        // 預測球落點
+        let targetX = 180;
+        if (ball.x < settings.reactX || ball.vx < 0) {
+            // 簡易拋物線落點預估
+            let simX = ball.x;
+            let simY = ball.y;
+            let simVx = ball.vx;
+            let simVy = ball.vy;
+            for (let i = 0; i < 45; i++) {
+                simVy += GRAVITY_BALL;
+                simX += simVx;
+                simY += simVy;
+                if (simX < BALL_RADIUS) { simX = BALL_RADIUS; simVx *= -1; }
+                if (simX > NET_X - NET_WIDTH / 2 - BALL_RADIUS && simY > NET_TOP_Y) {
+                    simVx *= -1;
+                }
+                if (simY >= GROUND_Y - 75) break;
+            }
+            targetX = Math.min(NET_X - PIKA_RADIUS - 12, Math.max(PIKA_RADIUS + 10, simX));
+        }
+
+        const diffX = targetX - this.x;
+        const deadzone = 12;
+
+        if (diffX < -deadzone) left = true;
+        else if (diffX > deadzone) right = true;
+
+        // 判斷是否起跳擊球
+        const distToBall = Math.hypot(ball.x - this.x, ball.y - this.y);
+        if (this.onGround() && ball.x < NET_X - 10) {
+            if (ball.y < GROUND_Y - 95 && Math.abs(ball.x - this.x) < 65 + settings.jumpErr && ball.vy > -4) {
+                up = true;
+            }
+            // 遠距離救球飛撲
+            if (ball.y > GROUND_Y - 90 && ball.vy > 2 && Math.abs(diffX) > 75 && Math.abs(diffX) < 165) {
+                if (Math.random() < settings.diveChance * 0.15) {
+                    hit = true;
+                }
+            }
+        }
+
+        // 空中殺球判定
+        if (!this.onGround() && distToBall < 78) {
+            if (Math.random() < settings.spikeChance) {
+                hit = true;
+                // 靠近網前下壓殺球，後場平殺
+                if (this.x > 260) {
+                    right = true;
+                    down = Math.random() < 0.5;
+                } else {
+                    right = true;
+                }
+            }
+        }
+
+        return { left, right, up, down, hit, speedFactor: settings.speedFactor };
+    }
+
+    onGround() {
+        return this.y >= GROUND_Y - PIKA_RADIUS - 0.5;
+    }
+
+    update() {
+        if (this.hitCooldown > 0) this.hitCooldown--;
+        if (this.spikePoseTimer > 0) this.spikePoseTimer--;
+        if (this.happyTimer > 0) this.happyTimer--;
+        this.animFrame += 0.22;
+
+        const input = this.getInput();
+        const speedMult = input.speedFactor || 1.0;
+
+        // 飛撲滑行與起身硬直狀態處理
+        if (this.state === 'dive') {
+            this.x += this.diveDir * 9.5;
+            this.vy += GRAVITY_PIKA;
+            this.y += this.vy;
+            this.stateTimer--;
+
+            if (this.y >= GROUND_Y - PIKA_RADIUS * 0.65) {
+                this.y = GROUND_Y - PIKA_RADIUS * 0.65;
+                this.vy = 0;
+            }
+            if (this.stateTimer <= 0) {
+                this.state = 'recover';
+                this.stateTimer = 18; // 起身硬直幀數
+            }
+        } else if (this.state === 'recover') {
+            this.vx *= 0.75;
+            this.x += this.vx;
+            this.y = GROUND_Y - PIKA_RADIUS;
+            this.stateTimer--;
+            if (this.stateTimer <= 0) {
+                this.state = 'idle';
+            }
+        } else {
+            // 正常移動控制
+            if (input.left && !input.right) {
+                this.vx = -PIKA_SPEED * speedMult;
+                if (this.onGround()) this.state = 'run';
+            } else if (input.right && !input.left) {
+                this.vx = PIKA_SPEED * speedMult;
+                if (this.onGround()) this.state = 'run';
+            } else {
+                this.vx = 0;
+                if (this.onGround()) this.state = 'idle';
+            }
+
+            // 地面跳躍或觸發飛撲
+            if (this.onGround()) {
+                if (input.hit && (input.left || input.right)) {
+                    // 觸發魚躍飛撲救球！
+                    this.state = 'dive';
+                    this.diveDir = input.left ? -1 : 1;
+                    this.vy = -4.2;
+                    this.stateTimer = 16;
+                    sound.playDive();
+                    spawnDustParticles(this.x, GROUND_Y, 8);
+                } else if (input.up) {
+                    this.vy = PIKA_JUMP_VEL;
+                    this.state = 'jump';
+                    sound.playJump();
+                    spawnDustParticles(this.x, GROUND_Y, 5);
+                }
+            } else {
+                this.state = 'jump';
+                // 空中按殺球鍵擺出殺球蓄力姿勢
+                if (input.hit && this.spikePoseTimer === 0) {
+                    this.spikePoseTimer = 14;
+                }
+            }
+
+            this.x += this.vx;
+            this.vy += GRAVITY_PIKA;
+            this.y += this.vy;
+
+            if (this.y >= GROUND_Y - PIKA_RADIUS) {
+                this.y = GROUND_Y - PIKA_RADIUS;
+                this.vy = 0;
+            }
+        }
+
+        // 場地左右與球網邊界限制
+        const minX = this.side === 'left' ? PIKA_RADIUS + 4 : NET_X + NET_WIDTH / 2 + PIKA_RADIUS + 2;
+        const maxX = this.side === 'left' ? NET_X - NET_WIDTH / 2 - PIKA_RADIUS - 2 : LOGIC_W - PIKA_RADIUS - 4;
+        if (this.x < minX) this.x = minX;
+        if (this.x > maxX) this.x = maxX;
+
+        // 與排球的碰撞檢測
+        this.checkBallCollision(input);
+    }
+
+    checkBallCollision(input) {
+        if (this.hitCooldown > 0) return;
+
+        // 飛撲時判定中心略微下移並加寬
+        const hitCenterY = this.state === 'dive' ? this.y + 8 : this.y - 4;
+        const hitRadius = this.state === 'dive' ? PIKA_RADIUS + 8 : PIKA_RADIUS + 2;
+
+        const dx = ball.x - this.x;
+        const dy = ball.y - hitCenterY;
+        const dist = Math.hypot(dx, dy);
+        const minDist = hitRadius + BALL_RADIUS;
+
+        if (dist < minDist) {
+            this.hitCooldown = 9; // 防止單次接觸連續觸發
+
+            // 推出重疊避免黏球
+            const nx = dist === 0 ? 0 : dx / dist;
+            const ny = dist === 0 ? -1 : dy / dist;
+            ball.x = this.x + nx * (minDist + 2);
+            ball.y = hitCenterY + ny * (minDist + 2);
+
+            // 判斷是否為「強力殺球 (Spike)」
+            const isAirSpike = !this.onGround() && (input.hit || this.spikePoseTimer > 0);
+            const forwardDir = this.side === 'left' ? 1 : -1;
+
+            if (isAirSpike) {
+                ball.isSpiked = true;
+                this.spikePoseTimer = 15;
+                sound.playSpike();
+                screenShake = 9;
+
+                // 根據方向鍵決定經典多種扣殺球路
+                if (input.down) {
+                    // 暴扣下殺
+                    ball.vx = forwardDir * 14.5;
+                    ball.vy = 8.5;
+                } else if (input.up) {
+                    // 高吊後場殺球
+                    ball.vx = forwardDir * 11.5;
+                    ball.vy = -8.5;
+                } else if ((this.side === 'left' && input.right) || (this.side === 'right' && input.left)) {
+                    // 經典斜線平殺
+                    ball.vx = forwardDir * 16.2;
+                    ball.vy = 2.2;
+                } else {
+                    // 原地重扣
+                    ball.vx = forwardDir * 13.5;
+                    ball.vy = 4.5;
+                }
+
+                spawnSpikeParticles(ball.x, ball.y);
+                floatingTexts.push({
+                    x: ball.x,
+                    y: ball.y - 25,
+                    text: '皮卡⚡殺球!',
+                    life: 28,
+                    color: '#ef4444'
+                });
+            } else {
+                // 一般頂球 / 飛撲救球
+                ball.isSpiked = false;
+                sound.playHit();
+
+                if (this.state === 'dive') {
+                    // 飛撲救球會把球高高挑起並送向對方半場
+                    ball.vx = forwardDir * 5.2 + dx * 0.08;
+                    ball.vy = -12.8;
+                    spawnDustParticles(ball.x, ball.y, 10);
+                } else {
+                    // 根據擊球點偏移角度計算反彈
+                    ball.vx = dx * 0.24 + this.vx * 0.45;
+                    // 限制水平速度不過慢也不過快
+                    if (Math.abs(ball.vx) < 2.2) {
+                        ball.vx = forwardDir * 2.5;
+                    }
+                    ball.vy = -10.8 - (this.onGround() ? 0 : 1.5);
+                    spawnHitParticles(ball.x, ball.y);
+                }
+            }
+        }
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        // 地面投影陰影
+        const shadowScale = Math.max(0.3, 1 - (GROUND_Y - PIKA_RADIUS - this.y) / 260);
+        ctx.save();
+        ctx.translate(0, GROUND_Y - this.y);
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, PIKA_RADIUS * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 朝向翻轉 (左側面向右，右側面向左)
+        const facing = this.side === 'left' ? 1 : -1;
+        if (this.state === 'dive') {
+            ctx.rotate(this.diveDir * 1.15);
+        } else if (this.spikePoseTimer > 0) {
+            ctx.rotate(facing * 0.35);
+        } else if (this.state === 'run') {
+            ctx.rotate(Math.sin(this.animFrame * 1.5) * 0.08);
+        }
+
+        ctx.scale(facing, 1);
+
+        // 1. 閃電尾巴 (畫在身體後方)
+        ctx.save();
+        const tailWag = Math.sin(this.animFrame) * 0.15;
+        ctx.rotate(tailWag);
+        ctx.fillStyle = '#FACC15';
+        ctx.strokeStyle = '#713F12';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-22, 12);
+        ctx.lineTo(-42, 4);
+        ctx.lineTo(-35, -6);
+        ctx.lineTo(-54, -18);
+        ctx.lineTo(-40, -28);
+        ctx.lineTo(-24, -10);
+        ctx.lineTo(-30, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. 兩隻長耳朵 (含經典黑耳尖)
+        const earBounce = this.onGround() ? Math.sin(this.animFrame) * 3 : -6;
+        // 後耳
+        this.drawEar(ctx, -6, -26, -0.45 + earBounce * 0.02);
+        // 前耳
+        this.drawEar(ctx, 6, -26, -0.15 - earBounce * 0.02);
+
+        // 3. 圓滾滾的黃色身體
+        const bodyGrad = ctx.createRadialGradient(-6, -10, 6, 0, 0, PIKA_RADIUS + 4);
+        bodyGrad.addColorStop(0, '#FEF08A');
+        bodyGrad.addColorStop(0.55, '#FACC15');
+        bodyGrad.addColorStop(1, '#EAB308');
+
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = '#713F12';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, PIKA_RADIUS - 2, PIKA_RADIUS + 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. 可愛小手與小腳
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath();
+        ctx.ellipse(16, 8, 9, 6, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const footOffset = this.state === 'run' ? Math.sin(this.animFrame * 2) * 6 : 0;
+        ctx.beginPath();
+        ctx.ellipse(-10 - footOffset, 32, 9, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(10 + footOffset, 32, 9, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. 臉部表情 (大眼睛、紅臉頰、嘴巴)
+        // 紅臉頰 (殺球或開心時會發電光)
+        ctx.fillStyle = (this.spikePoseTimer > 0 || this.happyTimer > 0) ? '#FF2A1F' : '#EF4444';
+        ctx.beginPath();
+        ctx.arc(16, 0, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 殺球電弧特效
+        if (this.spikePoseTimer > 0 || this.happyTimer > 0) {
+            ctx.strokeStyle = '#FEF08A';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(16, 0);
+            ctx.lineTo(26 + Math.random() * 10, -10 + Math.random() * 20);
+            ctx.stroke();
+        }
+
+        // 眼睛
+        if (this.happyTimer > 0) {
+            // 得分開心彎眼 (^ ^)
+            ctx.strokeStyle = '#1E293B';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(15, -10, 5, Math.PI, 0);
+            ctx.stroke();
+        } else if (this.state === 'recover') {
+            // 飛撲後暈眩眼 (> <)
+            ctx.strokeStyle = '#1E293B';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(11, -14); ctx.lineTo(18, -10); ctx.lineTo(11, -6);
+            ctx.stroke();
+        } else {
+            // 經典大黑眼 + 白色高光
+            ctx.fillStyle = '#0F172A';
+            ctx.beginPath();
+            ctx.arc(15, -11, 5.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(16.8, -12.8, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 小鼻子與嘴巴
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath();
+        ctx.arc(27, -6, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#713F12';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (this.spikePoseTimer > 0 || this.happyTimer > 0) {
+            // 張嘴大喊「皮卡！」
+            ctx.fillStyle = '#F87171';
+            ctx.arc(23, 1, 5, 0, Math.PI);
+            ctx.fill();
+            ctx.stroke();
+        } else {
+            ctx.arc(22, -1, 4, 0.1 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    drawEar(ctx, x, y, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        // 耳朵主體
+        ctx.fillStyle = '#FACC15';
+        ctx.strokeStyle = '#713F12';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -16, 6.5, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 黑色耳尖
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath();
+        ctx.ellipse(0, -28, 5.2, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+// 精靈球排球實體
+const ball = {
+    x: 620,
+    y: 160,
+    vx: 0,
+    vy: 0,
+    rotation: 0,
+    isSpiked: false,
+
+    reset(serverSide) {
+        this.x = serverSide === 'left' ? 180 : 620;
+        this.y = 140;
+        this.vx = 0;
+        this.vy = 0;
+        this.rotation = 0;
+        this.isSpiked = false;
+        ballTrail = [];
+    },
+
+    update() {
+        // 紀錄殺球殘影軌跡
+        if (this.isSpiked || Math.hypot(this.vx, this.vy) > 11) {
+            ballTrail.push({ x: this.x, y: this.y, rot: this.rotation, alpha: 0.75 });
+            if (ballTrail.length > 10) ballTrail.shift();
+        } else if (ballTrail.length > 0) {
+            ballTrail.shift();
+        }
+
+        this.vy += GRAVITY_BALL;
+        // 空氣微阻力
+        this.vx *= 0.996;
+        this.x += this.vx;
+        this.y += this.vy;
+        this.rotation += this.vx * 0.045;
+
+        // 左右牆壁反彈
+        if (this.x < BALL_RADIUS) {
+            this.x = BALL_RADIUS;
+            this.vx = Math.abs(this.vx) * 0.88;
+            sound.playHit();
+        } else if (this.x > LOGIC_W - BALL_RADIUS) {
+            this.x = LOGIC_W - BALL_RADIUS;
+            this.vx = -Math.abs(this.vx) * 0.88;
+            sound.playHit();
+        }
+
+        // 天花板柔和反彈 (防止飛太高看不到)
+        if (this.y < -60) {
+            this.y = -60;
+            this.vy = Math.abs(this.vy) * 0.5;
+        }
+
+        // 球網碰撞檢測 (精準處理網柱側面與圓弧網頂)
+        const netLeft = NET_X - NET_WIDTH / 2;
+        const netRight = NET_X + NET_WIDTH / 2;
+
+        if (this.y + BALL_RADIUS > NET_TOP_Y) {
+            // 網頂圓頭碰撞
+            const distTop = Math.hypot(this.x - NET_X, this.y - NET_TOP_Y);
+            const topRadius = NET_WIDTH / 2 + BALL_RADIUS;
+            if (distTop < topRadius && this.y < NET_TOP_Y + 8) {
+                const nx = (this.x - NET_X) / (distTop || 1);
+                const ny = (this.y - NET_TOP_Y) / (distTop || 1);
+                this.x = NET_X + nx * (topRadius + 1);
+                this.y = NET_TOP_Y + ny * (topRadius + 1);
+                const dot = this.vx * nx + this.vy * ny;
+                this.vx = (this.vx - 2 * dot * nx) * 0.85;
+                this.vy = (this.vy - 2 * dot * ny) * 0.85;
+                this.isSpiked = false;
+                sound.playHit();
+            } else if (this.x + BALL_RADIUS > netLeft && this.x - BALL_RADIUS < netRight) {
+                // 網身左右兩側反彈
+                if (this.x < NET_X) {
+                    this.x = netLeft - BALL_RADIUS;
+                    this.vx = -Math.abs(this.vx) * 0.8;
+                } else {
+                    this.x = netRight + BALL_RADIUS;
+                    this.vx = Math.abs(this.vx) * 0.8;
+                }
+                this.isSpiked = false;
+                sound.playHit();
+            }
+        }
+
+        // 落地得分判定
+        if (this.y >= GROUND_Y - BALL_RADIUS) {
+            this.y = GROUND_Y - BALL_RADIUS;
+            this.vy = -Math.abs(this.vy) * 0.55;
+            this.vx *= 0.7;
+            this.isSpiked = false;
+
+            if (currentState === GameState.PLAYING) {
+                handlePointScored(this.x >= NET_X ? 'left' : 'right');
+            }
+        }
+    },
+
+    draw(ctx) {
+        // 1. 殺球火焰殘影拖尾
+        ballTrail.forEach((t, idx) => {
+            const ratio = (idx + 1) / ballTrail.length;
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.rotate(t.rot);
+            ctx.globalAlpha = ratio * 0.45;
+            ctx.fillStyle = '#EF4444';
+            ctx.beginPath();
+            ctx.arc(0, 0, BALL_RADIUS * (0.65 + ratio * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        });
+
+        // 2. 地面投影陰影
+        const shadowScale = Math.max(0.25, 1 - (GROUND_Y - BALL_RADIUS - this.y) / 380);
+        ctx.save();
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(this.x, GROUND_Y, BALL_RADIUS * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 3. 精靈球本體
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation);
+
+        // 若在畫面頂端以上，在頂部顯示指示箭頭
+        if (this.y < -BALL_RADIUS) {
+            ctx.restore();
+            ctx.save();
+            ctx.fillStyle = '#EF4444';
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(this.x, 12);
+            ctx.lineTo(this.x - 10, 26);
+            ctx.lineTo(this.x + 10, 26);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+            return;
+        }
+
+        // 上半部紅色 (殺球時發亮橘紅)
+        ctx.fillStyle = this.isSpiked ? '#FF2A1F' : '#EF4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, BALL_RADIUS, Math.PI, 0);
+        ctx.fill();
+
+        // 下半部白色
+        ctx.fillStyle = '#F8FAFC';
+        ctx.beginPath();
+        ctx.arc(0, 0, BALL_RADIUS, 0, Math.PI);
+        ctx.fill();
+
+        // 外框與中間黑帶
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, BALL_RADIUS, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-BALL_RADIUS, 0);
+        ctx.lineTo(BALL_RADIUS, 0);
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // 中央按鈕圓環
+        ctx.fillStyle = '#FFFFFF';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = this.isSpiked ? '#FACC15' : '#CBD5E1';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 球體高光
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-8, -10, 6, 3.5, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+};
+
+const playerLeft = new Pikachu('left');
+const playerRight = new Pikachu('right');
+
+// ----------------------------------------------------------------------------
+// 5. 粒子與浮動文字特效工廠
+// ----------------------------------------------------------------------------
+function spawnDustParticles(x, y, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: x + (Math.random() - 0.5) * 24,
+            y: y - 4,
+            vx: (Math.random() - 0.5) * 4,
+            vy: -Math.random() * 2.5 - 0.5,
+            size: Math.random() * 5 + 3,
+            color: '#FDE68A',
+            life: 18 + Math.random() * 10
+        });
+    }
+}
+
+function spawnHitParticles(x, y) {
+    for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * 4.5,
+            vy: Math.sin(angle) * 4.5,
+            size: 4,
+            color: '#FFFFFF',
+            life: 14
+        });
+    }
+}
+
+function spawnSpikeParticles(x, y) {
+    for (let i = 0; i < 18; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 8 + 3;
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: Math.random() * 6 + 3,
+            color: i % 2 === 0 ? '#FACC15' : '#EF4444',
+            life: 22 + Math.random() * 10
+        });
+    }
+}
+
+function updateAndDrawEffects(ctx) {
+    // 粒子更新繪製
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.life / 12);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 浮動文字 (如 "皮卡⚡殺球!")
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.1;
+        ft.life--;
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life / 10);
+        ctx.font = '900 18px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 6. 經典陽光沙灘背景與計分板繪製
+// ----------------------------------------------------------------------------
+function drawBeachBackground(ctx) {
+    // 1. 漸層藍天
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 380);
+    skyGrad.addColorStop(0, '#0284C7');
+    skyGrad.addColorStop(0.55, '#38BDF8');
+    skyGrad.addColorStop(1, '#BAE6FD');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, LOGIC_W, 380);
+
+    // 2. 溫暖太陽
+    ctx.save();
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+    ctx.beginPath();
+    ctx.arc(110, 85, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(110, 85, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. 飄動的像素風白雲
+    cloudOffset = (cloudOffset + 0.25) % (LOGIC_W + 240);
+    drawCloud(ctx, ((cloudOffset + 120) % (LOGIC_W + 240)) - 120, 75, 1.0);
+    drawCloud(ctx, ((cloudOffset + 460) % (LOGIC_W + 240)) - 120, 115, 0.78);
+    drawCloud(ctx, ((cloudOffset + 740) % (LOGIC_W + 240)) - 120, 62, 0.9);
+
+    // 4. 遠處青翠小島與山脈
+    ctx.fillStyle = '#34D399';
+    ctx.beginPath();
+    ctx.moveTo(0, 370);
+    ctx.quadraticCurveTo(130, 295, 280, 370);
+    ctx.quadraticCurveTo(420, 315, 570, 370);
+    ctx.quadraticCurveTo(690, 290, 800, 370);
+    ctx.fill();
+
+    // 5. 湛藍大海與動態海浪
+    wavePhase += 0.04;
+    const seaGrad = ctx.createLinearGradient(0, 365, 0, 445);
+    seaGrad.addColorStop(0, '#0EA5E9');
+    seaGrad.addColorStop(1, '#0369A1');
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, 365, LOGIC_W, 80);
+
+    // 白色浪花線
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = 0; x <= LOGIC_W; x += 20) {
+        const wy = 438 + Math.sin(x * 0.03 + wavePhase) * 3.5;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+
+    // 6. 金黃陽光沙灘地面
+    const sandGrad = ctx.createLinearGradient(0, 440, 0, LOGIC_H);
+    sandGrad.addColorStop(0, '#FDE68A');
+    sandGrad.addColorStop(0.45, '#FCD34D');
+    sandGrad.addColorStop(1, '#D97706');
+    ctx.fillStyle = sandGrad;
+    ctx.fillRect(0, 440, LOGIC_W, LOGIC_H - 440);
+
+    // 沙灘場地邊線與中線
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(20, GROUND_Y);
+    ctx.lineTo(LOGIC_W - 20, GROUND_Y);
+    ctx.stroke();
+
+    // 沙灘小貝殼/鵝卵石裝飾
+    ctx.fillStyle = 'rgba(180, 83, 9, 0.25)';
+    [95, 230, 310, 490, 615, 730].forEach((sx, idx) => {
+        ctx.beginPath();
+        ctx.ellipse(sx, 555 + (idx % 3) * 12, 8, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // 7. 中央排球網與紅白標竿
+    drawVolleyballNet(ctx);
+}
+
+function drawCloud(ctx, x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.arc(24, -6, 30, 0, Math.PI * 2);
+    ctx.arc(54, 0, 22, 0, Math.PI * 2);
+    ctx.arc(26, 10, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawVolleyballNet(ctx) {
+    const netLeft = NET_X - NET_WIDTH / 2;
+    const netHeight = GROUND_Y - NET_TOP_Y;
+
+    // 網柱陰影
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(NET_X, GROUND_Y + 2, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 網身網格底色
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(netLeft, NET_TOP_Y, NET_WIDTH, netHeight);
+
+    // 網格交叉線
+    ctx.strokeStyle = '#64748B';
+    ctx.lineWidth = 1.5;
+    for (let y = NET_TOP_Y + 12; y < GROUND_Y; y += 12) {
+        ctx.beginPath();
+        ctx.moveTo(netLeft, y);
+        ctx.lineTo(netLeft + NET_WIDTH, y);
+        ctx.stroke();
+    }
+
+    // 外框線
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(netLeft, NET_TOP_Y, NET_WIDTH, netHeight);
+
+    // 紅白相間頂端標竿圓頭
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.arc(NET_X, NET_TOP_Y, NET_WIDTH / 2 + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(NET_X - 2, NET_TOP_Y - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawScoreboard(ctx) {
+    ctx.save();
+    // 左側分數 (CPU / 2P)
+    drawDigitBox(ctx, 90, 48, scoreLeft, gameMode === '1p' ? 'CPU' : '2P');
+    // 右側分數 (1P)
+    drawDigitBox(ctx, LOGIC_W - 90, 48, scoreRight, '1P');
+
+    // 頂部中央目標分數提示
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(NET_X - 55, 16, 110, 26, 13);
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`先得 ${targetScore} 分獲勝`, NET_X, 33);
+    ctx.restore();
+}
+
+function drawDigitBox(ctx, x, y, score, label) {
+    // 標籤
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 3;
+    ctx.font = '900 14px "Press Start 2P", "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeText(label, x, y - 24);
+    ctx.fillText(label, x, y - 24);
+
+    // 經典紅色大數字計分
+    ctx.font = '900 44px "Press Start 2P", monospace';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#7F1D1D';
+    ctx.strokeText(String(score), x, y + 22);
+
+    const numGrad = ctx.createLinearGradient(0, y - 18, 0, y + 22);
+    numGrad.addColorStop(0, '#FEF08A');
+    numGrad.addColorStop(0.5, '#FACC15');
+    numGrad.addColorStop(1, '#EF4444');
+    ctx.fillStyle = numGrad;
+    ctx.fillText(String(score), x, y + 22);
+}
+
+// ----------------------------------------------------------------------------
+// 7. 比賽流程控制與慢動作得分演出
+// ----------------------------------------------------------------------------
+function startNewMatch() {
+    sound.init();
+    scoreLeft = 0;
+    scoreRight = 0;
+    lastScorer = 'right';
+    playerLeft.isCPU = (gameMode === '1p');
+    playerLeft.resetPosition();
+    playerRight.resetPosition();
+    ball.reset('right');
+    particles = [];
+    floatingTexts = [];
+    currentState = GameState.PLAYING;
+    updateScreens();
+}
+
+function handlePointScored(scorer) {
+    lastScorer = scorer;
+    if (scorer === 'left') {
+        scoreLeft++;
+        playerLeft.happyTimer = 65;
+        sound.playScore(false);
+    } else {
+        scoreRight++;
+        playerRight.happyTimer = 65;
+        sound.playScore(true);
+    }
+
+    spawnSpikeParticles(ball.x, GROUND_Y - 10);
+    currentState = GameState.POINT_SCORED;
+    pointTimer = 68; // 約 1.1 秒慢動作特寫
+}
+
+function finishMatch() {
+    currentState = GameState.GAME_OVER;
+    sound.playWin();
+
+    const rightWon = scoreRight >= targetScore;
+    const winnerTitle = document.getElementById('winner-title');
+    const winnerSub = document.getElementById('winner-subtitle');
+    const finalScore = document.getElementById('final-score');
+
+    finalScore.textContent = `${scoreLeft} : ${scoreRight}`;
+
+    if (gameMode === '1p') {
+        if (rightWon) {
+            winnerTitle.textContent = '🎉 1P 皮卡丘獲勝！';
+            winnerSub.textContent = '太神啦！你用閃電殺球擊敗了電腦對手！';
+        } else {
+            winnerTitle.textContent = '💻 電腦皮卡丘獲勝！';
+            winnerSub.textContent = '差一點就贏了！再挑戰一次把勝利奪回來吧！';
+        }
+    } else {
+        if (rightWon) {
+            winnerTitle.textContent = '🏆 右側 1P 獲勝！';
+            winnerSub.textContent = '精彩絕倫的雙人對決，右側皮卡丘笑到了最後！';
+        } else {
+            winnerTitle.textContent = '🏆 左側 2P 獲勝！';
+            winnerSub.textContent = '左側皮卡丘展現了驚人的防守與扣殺技巧！';
+        }
+    }
+    updateScreens();
+}
+
+// ----------------------------------------------------------------------------
+// 8. 主遊戲循環 (60 FPS 穩定更新與繪製)
+// ----------------------------------------------------------------------------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    // 保持內部高解析度 800x600，CSS 負責響應式自適應容器
+    canvas.width = LOGIC_W;
+    canvas.height = LOGIC_H;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+let slowMoSkip = 0;
+
+function gameLoop() {
+    // 更新邏輯
+    if (currentState === GameState.PLAYING) {
+        playerLeft.update();
+        playerRight.update();
+        ball.update();
+    } else if (currentState === GameState.POINT_SCORED) {
+        // 慢動作特寫：每 3 幀更新 1 次物理
+        slowMoSkip++;
+        if (slowMoSkip % 3 === 0) {
+            playerLeft.update();
+            playerRight.update();
+            ball.update();
+        }
+        pointTimer--;
+        if (pointTimer <= 0) {
+            if (scoreLeft >= targetScore || scoreRight >= targetScore) {
+                finishMatch();
+            } else {
+                playerLeft.resetPosition();
+                playerRight.resetPosition();
+                ball.reset(lastScorer);
+                currentState = GameState.PLAYING;
+            }
+        }
+    } else if (currentState === GameState.MENU) {
+        // 主畫面背景自動展示動畫
+        playerLeft.animFrame += 0.15;
+        playerRight.animFrame += 0.15;
+    }
+
+    // 畫面繪製
+    ctx.save();
+    if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+        screenShake *= 0.82;
+        if (screenShake < 0.5) screenShake = 0;
+    }
+
+    drawBeachBackground(ctx);
+    playerLeft.draw(ctx);
+    playerRight.draw(ctx);
+    ball.draw(ctx);
+    updateAndDrawEffects(ctx);
+
+    if (currentState !== GameState.MENU) {
+        drawScoreboard(ctx);
+    }
+
+    // 得分慢動作「皮卡！」大字特寫
+    if (currentState === GameState.POINT_SCORED) {
+        ctx.save();
+        const scale = 1 + Math.sin((68 - pointTimer) * 0.12) * 0.12;
+        ctx.translate(LOGIC_W / 2, 185);
+        ctx.scale(scale, scale);
+        ctx.font = '900 46px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#713F12';
+        const msg = lastScorer === 'right' ? (gameMode === '1p' ? '皮卡！得分！' : '1P 得分！') : (gameMode === '1p' ? '失分了...' : '2P 得分！');
+        ctx.strokeText(msg, 0, 0);
+        ctx.fillStyle = lastScorer === 'right' ? '#FACC15' : '#38BDF8';
+        ctx.fillText(msg, 0, 0);
+        ctx.restore();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+// ----------------------------------------------------------------------------
+// 9. UI 事件與鍵盤/觸控綁定
+// ----------------------------------------------------------------------------
+function updateScreens() {
+    document.getElementById('screen-menu').classList.toggle('hidden', currentState !== GameState.MENU);
+    document.getElementById('screen-pause').classList.toggle('hidden', currentState !== GameState.PAUSED);
+    document.getElementById('screen-gameover').classList.toggle('hidden', currentState !== GameState.GAME_OVER);
+    document.getElementById('btn-pause').classList.toggle('hidden', currentState !== GameState.PLAYING && currentState !== GameState.PAUSED);
+}
+
+// 選單按鈕互動
+document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        gameMode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach(b => {
+            const active = b.dataset.mode === gameMode;
+            b.className = active
+                ? 'mode-btn py-2 px-3 rounded-xl font-black text-sm border-2 border-yellow-500 bg-yellow-400 text-slate-900 shadow-sm transition'
+                : 'mode-btn py-2 px-3 rounded-xl font-black text-sm border-2 border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+        });
+        document.getElementById('difficulty-group').style.display = gameMode === '1p' ? 'block' : 'none';
+    });
+});
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        cpuDifficulty = btn.dataset.diff;
+        document.querySelectorAll('.diff-btn').forEach(b => {
+            const active = b.dataset.diff === cpuDifficulty;
+            b.className = active
+                ? 'diff-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-emerald-500 bg-emerald-500 text-white'
+                : 'diff-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600';
+        });
+    });
+});
+
+document.querySelectorAll('.score-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        targetScore = parseInt(btn.dataset.score, 10);
+        document.querySelectorAll('.score-btn').forEach(b => {
+            const active = parseInt(b.dataset.score, 10) === targetScore;
+            b.className = active
+                ? 'score-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-sky-500 bg-sky-500 text-white'
+                : 'score-btn py-1.5 rounded-lg font-bold text-xs sm:text-sm border-2 border-slate-200 bg-slate-100 text-slate-600';
+        });
+    });
+});
+
+// 流程按鈕
+document.getElementById('btn-start').addEventListener('click', startNewMatch);
+document.getElementById('btn-play-again').addEventListener('click', startNewMatch);
+document.getElementById('btn-restart-mid').addEventListener('click', startNewMatch);
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+    if (currentState === GameState.PLAYING) {
+        currentState = GameState.PAUSED;
+        updateScreens();
+    } else if (currentState === GameState.PAUSED) {
+        currentState = GameState.PLAYING;
+        updateScreens();
+    }
+});
+
+document.getElementById('btn-resume').addEventListener('click', () => {
+    currentState = GameState.PLAYING;
+    updateScreens();
+});
+
+document.getElementById('btn-to-menu').addEventListener('click', () => {
+    currentState = GameState.MENU;
+    updateScreens();
+});
+document.getElementById('btn-gameover-menu').addEventListener('click', () => {
+    currentState = GameState.MENU;
+    updateScreens();
+});
+
+// 音效開關
+const btnSound = document.getElementById('btn-sound');
+btnSound.addEventListener('click', () => {
+    const muted = sound.toggleMute();
+    btnSound.textContent = muted ? '🔇 靜音中' : '🔊 音效開';
+    btnSound.className = muted
+        ? 'px-3 py-1 rounded-lg bg-slate-600 text-slate-200 text-xs sm:text-sm font-bold border border-slate-500 transition'
+        : 'px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs sm:text-sm font-black border border-amber-300 transition';
+});
+
+// 操作說明彈窗
+const modalHelp = document.getElementById('modal-help');
+document.getElementById('btn-help-toggle').addEventListener('click', () => modalHelp.classList.remove('hidden'));
+document.getElementById('btn-close-help').addEventListener('click', () => modalHelp.classList.add('hidden'));
+document.getElementById('btn-close-help-bottom').addEventListener('click', () => modalHelp.classList.add('hidden'));
+
+// 鍵盤監聽 (防止方向鍵與空白鍵滾動網頁)
+window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+    keys[e.code] = true;
+    keys[e.key] = true;
+
+    // 按 ESC 或 P 鍵快速暫停
+    if ((e.code === 'Escape' || e.code === 'KeyP') && (currentState === GameState.PLAYING || currentState === GameState.PAUSED)) {
+        currentState = currentState === GameState.PLAYING ? GameState.PAUSED : GameState.PLAYING;
+        updateScreens();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    keys[e.key] = false;
+});
+
+// 手機觸控虛擬按鍵綁定
+function bindTouchButton(id, prop) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const setActive = (val) => (e) => {
+        e.preventDefault();
+        touchState[prop] = val;
+        el.classList.toggle('active', val);
+    };
+    el.addEventListener('touchstart', setActive(true), { passive: false });
+    el.addEventListener('touchend', setActive(false), { passive: false });
+    el.addEventListener('touchcancel', setActive(false), { passive: false });
+    el.addEventListener('mousedown', setActive(true));
+    el.addEventListener('mouseup', setActive(false));
+    el.addEventListener('mouseleave', setActive(false));
+}
+
+bindTouchButton('touch-left', 'left');
+bindTouchButton('touch-right', 'right');
+bindTouchButton('touch-jump', 'jump');
+bindTouchButton('touch-hit', 'hit');
+
+// 啟動遊戲渲染循環
+window.onload = function () {
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
